@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>University GPA Calculator &amp; Excel Analyzer</title>
+  <link rel="stylesheet" href="styles.css">
+  <!-- External Libraries via CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">GPA</div>
+        <div>
+          <h1>University GPA Calculator</h1>
+          <p class="subtitle">Weighted 4.0 Scale &bull; Universal Excel Auto-Parser &amp; Analytics</p>
+        </div>
+      </div>
+      <div class="header-actions toolbar">
+        <button type="button" id="openBulkPasteBtn" class="btn btn-secondary">
+          <span aria-hidden="true">&#128203;</span> Bulk Paste Rows
+        </button>
+        <button type="button" id="exportCsvBtn" class="btn btn-secondary">
+          <span aria-hidden="true">&#11015;</span> Export CSV
+        </button>
+        <button type="button" id="resetBtn" class="btn btn-danger-outline">
+          <span aria-hidden="true">&#8634;</span> Reset / Clear
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Upload Dropzone & Action Bar -->
+    <section class="upload-section card" aria-labelledby="upload-heading">
+      <h2 id="upload-heading" class="sr-only">Upload University Excel Sheet</h2>
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload GPA Excel Sheet (.xlsx, .xls, .csv). Click or drag and drop a file here.">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="sr-only" aria-hidden="true">
+        <div class="dropzone-icon" aria-hidden="true">&#128196;</div>
+        <div class="dropzone-text">
+          <strong>Upload GPA Excel Sheet (.xlsx, .xls, .csv)</strong>
+          <span>Drag &amp; drop your university transcript/workbook here, or <span class="link-like">browse files</span></span>
+        </div>
+      </div>
+      <div id="uploadStatus" class="upload-status" role="status" aria-live="polite" hidden></div>
+
+      <!-- Collapsible Sheet & Column Mapping Bar (shown after upload) -->
+      <details id="mappingBar" class="collapsible-bar" hidden>
+        <summary class="collapsible-summary">
+          <span>Sheet &amp; Column Mapping</span>
+          <span id="mappingSummaryMeta" class="meta-pill"></span>
+        </summary>
+        <div class="collapsible-body mapping-grid">
+          <label class="field">
+            <span>Worksheet</span>
+            <select id="sheetSelect"></select>
+          </label>
+          <label class="field">
+            <span>Header Row #</span>
+            <input type="number" id="headerRowInput" min="1" step="1" value="1">
+          </label>
+          <label class="field">
+            <span>Level / Year Col</span>
+            <select id="mapLevelSelect"></select>
+          </label>
+          <label class="field">
+            <span>Course Code Col</span>
+            <select id="mapCodeSelect"></select>
+          </label>
+          <label class="field">
+            <span>Credits Col</span>
+            <select id="mapCreditsSelect"></select>
+          </label>
+          <label class="field">
+            <span>Grade Col</span>
+            <select id="mapGradeSelect"></select>
+          </label>
+          <div class="mapping-actions">
+            <button type="button" id="applyMappingBtn" class="btn btn-primary">Re-Import Sheet</button>
+          </div>
+        </div>
+      </details>
+
+      <!-- Collapsible Degree Weighting Settings Bar -->
+      <details id="weightsBar" class="collapsible-bar">
+        <summary class="collapsible-summary">
+          <span>Degree Weighting Settings</span>
+          <span id="weightsSummaryMeta" class="meta-pill">20% / 20% / 30% / 30%</span>
+        </summary>
+        <div class="collapsible-body weights-grid">
+          <label class="field">
+            <span>1000L Weight (%)</span>
+            <input type="number" id="weight1000" min="0" max="100" step="1" value="20">
+          </label>
+          <label class="field">
+            <span>2000L Weight (%)</span>
+            <input type="number" id="weight2000" min="0" max="100" step="1" value="20">
+          </label>
+          <label class="field">
+            <span>3000L Weight (%)</span>
+            <input type="number" id="weight3000" min="0" max="100" step="1" value="30">
+          </label>
+          <label class="field">
+            <span>4000L Weight (%)</span>
+            <input type="number" id="weight4000" min="0" max="100" step="1" value="30">
+          </label>
+          <div class="weights-meta">
+            <span id="weightTotalBadge" class="badge badge-ok">Total: 100%</span>
+            <button type="button" id="resetWeightsBtn" class="btn btn-ghost">Default 20/20/30/30</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 4 Top KPI Summary Cards -->
+    <section class="kpi-grid" aria-label="GPA Summary Metrics">
+      <article class="kpi-card kpi-primary">
+        <div class="kpi-label">Weighted Final GPA</div>
+        <div id="kpiWeightedGpa" class="kpi-value tabular-nums">0.00</div>
+        <div id="kpiWeightedSub" class="kpi-sub">Weights: 20% / 20% / 30% / 30%</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">Cumulative GPA (Unweighted)</div>
+        <div id="kpiCumulativeGpa" class="kpi-value tabular-nums">0.00</div>
+        <div id="kpiTotalCredits" class="kpi-sub tabular-nums">0 Credits &bull; 0 Courses</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-header-row">
+          <span class="kpi-label">Major GPA</span>
+          <select id="majorSelect" class="compact-select" aria-label="Select Major Subject Prefix"></select>
+        </div>
+        <div id="kpiMajorGpa" class="kpi-value tabular-nums">0.00</div>
+        <div id="kpiMajorSub" class="kpi-sub tabular-nums">CHE &bull; 0 Credits</div>
+      </article>
+
+      <article class="kpi-card kpi-accent">
+        <div class="kpi-label">3000L &amp; 4000L Standing</div>
+        <div id="kpiUpperGpa" class="kpi-value tabular-nums">0.00</div>
+        <div id="kpiUpperSub" class="kpi-sub tabular-nums">A/A+: 0 cr (0.0%)</div>
+      </article>
+    </section>
+
+    <!-- Visual Analytics (2-Column Chart.js Grid) -->
+    <section class="analytics-section" aria-labelledby="analytics-heading">
+      <div class="section-header">
+        <h2 id="analytics-heading">Visual Analytics</h2>
+      </div>
+      <div class="charts-grid">
+        <article class="card chart-card">
+          <div class="chart-card-header">
+            <h3>Level GPA vs. A / A+ Credit %</h3>
+            <span class="chart-note">Excludes A- from A/A+ %</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="levelBarChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="chart-card-header">
+            <h3>Grade Credit Distribution</h3>
+            <select id="doughnutScopeSelect" class="compact-select" aria-label="Select Doughnut Chart Scope">
+              <option value="upper">3000L &amp; 4000L (Upper Level)</option>
+              <option value="major">Chemistry (CHE)</option>
+              <option value="all">All Courses (Overall)</option>
+              <option value="1000L">1000L</option>
+              <option value="2000L">2000L</option>
+              <option value="3000L">3000L</option>
+              <option value="4000L">4000L</option>
+            </select>
+          </div>
+          <div class="chart-container">
+            <canvas id="gradeDoughnutChart"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Level & Category Breakdown Table -->
+    <section class="card breakdown-section" aria-labelledby="breakdown-heading">
+      <div class="section-header">
+        <h2 id="breakdown-heading">Level &amp; Category Breakdown</h2>
+      </div>
+      <div tabindex="0" role="region" aria-labelledby="breakdown-heading" class="table-wrapper">
+        <table class="data-table breakdown-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="num">Total Credits</th>
+              <th scope="col" class="num">Quality Points</th>
+              <th scope="col" class="num">GPA</th>
+              <th scope="col" class="num">A / A+ Credits</th>
+              <th scope="col" class="num">% A / A+</th>
+            </tr>
+          </thead>
+          <tbody id="breakdownBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Course List & Manual Entry -->
+    <section class="card courses-section" aria-labelledby="courses-heading">
+      <div class="courses-header">
+        <div>
+          <h2 id="courses-heading">Coursework</h2>
+          <p id="coursesCountText" class="muted-text">Showing 0 courses</p>
+        </div>
+        <button type="button" id="addCourseBtn" class="btn btn-primary">
+          + Add Course
+        </button>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div id="filterTablist" class="filter-tabs" role="tablist" aria-label="Filter courses by level or major">
+        <button type="button" role="tab" aria-selected="true" data-filter="all" class="filter-tab">All Courses</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="major" id="majorFilterTab" class="filter-tab">Chemistry (CHE)</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="lower" class="filter-tab">1000L &amp; 2000L</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="upper" class="filter-tab">3000L &amp; 4000L</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="1000L" class="filter-tab">1000L</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="2000L" class="filter-tab">2000L</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="3000L" class="filter-tab">3000L</button>
+        <button type="button" role="tab" aria-selected="false" data-filter="4000L" class="filter-tab">4000L</button>
+      </div>
+
+      <!-- Responsive Course Table (desktop table -> stacked mobile cards < 768px) -->
+      <div tabindex="0" role="region" aria-labelledby="courses-heading" class="course-table-wrapper">
+        <table class="data-table course-table">
+          <thead>
+            <tr>
+              <th scope="col">Level</th>
+              <th scope="col">Course Code</th>
+              <th scope="col" class="num">Credits</th>
+              <th scope="col">Grade</th>
+              <th scope="col" class="num">Grade Pts</th>
+              <th scope="col" class="num">Quality Pts</th>
+              <th scope="col" class="actions-col">Action</th>
+            </tr>
+          </thead>
+          <tbody id="coursesBody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyCoursesState" class="empty-state" hidden>
+        No courses match the current filter. Click <strong>+ Add Course</strong> or upload an Excel sheet to get started.
+      </div>
+    </section>
+  </main>
+
+  <!-- Bulk Paste Rows Modal (native dialog with light-dismiss) -->
+  <dialog id="bulkPasteDialog" closedby="any" aria-labelledby="bulkPasteTitle" class="modal-dialog">
+    <div class="modal-header">
+      <h1 id="bulkPasteTitle">Bulk Paste Course Rows</h1>
+      <button type="button" id="closeBulkPasteBtn" class="btn-icon" aria-label="Close modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-hint">
+        Paste rows from Excel, Google Sheets, or text (tab, comma, or space-separated).
+        Supported formats: <code>CHE1013 3 A</code>, <code>2000L, BIO2013, 3, A-</code>, or <code>CHE3024\t4\tA+</code>.
+      </p>
+      <label class="field">
+        <span>Course Rows</span>
+        <textarea id="bulkPasteTextarea" rows="8" autofocus placeholder="1000L&#9;CHE1013&#9;3&#9;A&#10;2000L&#9;BIO2013&#9;3&#9;A-&#10;CHE3024&#9;4&#9;A+"></textarea>
+      </label>
+      <div class="modal-options">
+        <label class="checkbox-label">
+          <input type="checkbox" id="bulkReplaceCheckbox">
+          <span>Replace existing courses instead of appending</span>
+        </label>
+      </div>
+      <div id="bulkPasteFeedback" class="modal-feedback" role="status" aria-live="polite"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" id="cancelBulkPasteBtn" class="btn btn-secondary">Cancel</button>
+      <button type="button" id="importBulkPasteBtn" class="btn btn-primary">Import Rows</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
